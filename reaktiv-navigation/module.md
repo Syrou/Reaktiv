@@ -173,8 +173,9 @@ A screen or modal can declare a `guard` of its own for what that destination nee
 to its feature or the item its params name, while `intercept` keeps the rules that cover a whole
 area. It runs after every `intercept` guard around the screen, each time a navigation enters it,
 so a `navigateTo`, a link, a resumed pending navigation and a restored history entry all meet the
-same check. It does not run when the user goes back to the screen. A redirect can pass params to
-the screen it sends the user to.
+same check. It does not run when the user goes back to the screen, unless `guardDecidesAgainOn`
+names an action applied meanwhile, see below. A redirect can pass params to the screen it sends the
+user to.
 
 ```kotlin
 object ProjectSettingsScreen : Screen {
@@ -196,6 +197,29 @@ never send a navigation back and forth. A redirect keeps the steps of the same n
 before the refused screen, such as a `popUpTo` that clears a detail pane before opening something in
 it, and drops the steps after it. A `PendAndRedirectTo` reroutes the whole navigation. A screen with a guard is not built beneath a destination
 from its path, since nothing has checked it.
+
+A guard that reads state which can change while its screen stays in the back stack, such as access
+a purchase made from the screen itself grants, names the action that reports the change in
+`guardDecidesAgainOn`. Once such an action is applied, Reaktiv runs the guard again as soon as the
+entry is the current one, with the params it holds, and carries out its answer as entering would.
+An allow keeps the entry, a redirect replaces it with the destination, and a rejection steps back
+from it. The `intercept` guards around the entry are not asked again.
+
+```kotlin
+object PlanOfferScreen : Screen {
+    override val route = "plan-offer"
+    override val enterTransition = NavTransition.Fade
+    override val exitTransition = NavTransition.FadeOut
+    override val guard: NavigationGuard = { store ->
+        if (store.selectState<PlanState>().value.hasInsights) GuardResult.RedirectTo(InsightsScreen)
+        else GuardResult.Allow
+    }
+    override val guardDecidesAgainOn: (ModuleAction) -> Boolean = { it is PlanAction.SetPlan }
+
+    @Composable
+    override fun Content(params: Params) { /* offers a plan */ }
+}
+```
 
 ### Loading while a guard runs
 

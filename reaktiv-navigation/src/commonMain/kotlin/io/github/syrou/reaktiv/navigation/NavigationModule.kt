@@ -370,6 +370,7 @@ public class NavigationModule internal constructor(
         middleware@{ action, _, storeAccessor, updatedState ->
             if (action !is NavigationAction) {
                 updatedState(action)
+                storeAccessor.selectLogic<NavigationLogic>().onApplied(action)
                 return@middleware
             }
             val result = updatedState(action)

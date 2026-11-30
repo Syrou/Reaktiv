@@ -260,11 +260,25 @@ public interface Navigatable : NavigationNode, TransitionSpec {
      *
      * Use it for what this destination itself needs, such as access to its feature or the item its params name,
      * and `intercept` for a rule that covers a whole area. It runs for a `navigateTo`, a link, a pending navigation
-     * that resumes and a restored history entry alike, but not when the user goes back to the screen, and not for
-     * the destination a guard redirects to. A screen with a guard is never built beneath a destination from its
-     * path, since nothing has checked it.
+     * that resumes and a restored history entry alike, but not when the user goes back to the screen, unless
+     * [guardDecidesAgainOn] names an action applied meanwhile, and not for the destination a guard redirects to. A
+     * screen with a guard is never built beneath a destination from its path, since nothing has checked it.
      */
     public val guard: NavigationGuard?
+        get() = null
+
+    /**
+     * The actions after which [guard] decides again, for a guard that reads state which can change while this screen
+     * or modal stays in the back stack, such as access a purchase made from the screen itself grants.
+     *
+     * Once an action this answers `true` for is applied while the entry is in the back stack, Reaktiv runs [guard]
+     * again with the params the entry holds as soon as it is the current entry, through the same navigation lock and
+     * loading threshold as entering it. It carries out the answer as entering would: an allow keeps the entry, a
+     * redirect replaces it with the destination, and a rejection steps back from it when anything is beneath it. The
+     * `intercept` guards around the entry are not asked again, since it is already past them. Name the action that
+     * reports the change, not every action that touches the state, since each one runs the guard again.
+     */
+    public val guardDecidesAgainOn: ((ModuleAction) -> Boolean)?
         get() = null
 
     /**
