@@ -300,6 +300,8 @@ abstract interface io.github.syrou.reaktiv.navigation.definition/Navigatable : i
         open fun <get-elevation>(): kotlin/Float // io.github.syrou.reaktiv.navigation.definition/Navigatable.elevation.<get-elevation>|<get-elevation>(){}[0]
     open val guard // io.github.syrou.reaktiv.navigation.definition/Navigatable.guard|{}guard[0]
         open fun <get-guard>(): kotlin.coroutines/SuspendFunction2<io.github.syrou.reaktiv.navigation.model/GuardContext, io.github.syrou.reaktiv.core/StoreAccessor, io.github.syrou.reaktiv.navigation.model/GuardResult>? // io.github.syrou.reaktiv.navigation.definition/Navigatable.guard.<get-guard>|<get-guard>(){}[0]
+    open val guardDecidesAgainOn // io.github.syrou.reaktiv.navigation.definition/Navigatable.guardDecidesAgainOn|{}guardDecidesAgainOn[0]
+        open fun <get-guardDecidesAgainOn>(): kotlin/Function1<io.github.syrou.reaktiv.core/ModuleAction, kotlin/Boolean>? // io.github.syrou.reaktiv.navigation.definition/Navigatable.guardDecidesAgainOn.<get-guardDecidesAgainOn>|<get-guardDecidesAgainOn>(){}[0]
     open val guardLoadingThreshold // io.github.syrou.reaktiv.navigation.definition/Navigatable.guardLoadingThreshold|{}guardLoadingThreshold[0]
         open fun <get-guardLoadingThreshold>(): kotlin.time/Duration // io.github.syrou.reaktiv.navigation.definition/Navigatable.guardLoadingThreshold.<get-guardLoadingThreshold>|<get-guardLoadingThreshold>(){}[0]
     open val hiddenUrlParams // io.github.syrou.reaktiv.navigation.definition/Navigatable.hiddenUrlParams|{}hiddenUrlParams[0]

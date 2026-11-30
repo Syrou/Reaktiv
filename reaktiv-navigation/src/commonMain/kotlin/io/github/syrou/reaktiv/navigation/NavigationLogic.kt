@@ -8,6 +8,7 @@ import io.github.syrou.reaktiv.core.ModuleAction
 import io.github.syrou.reaktiv.core.ModuleLogic
 import io.github.syrou.reaktiv.core.HydrateSource
 import io.github.syrou.reaktiv.core.StoreAccessor
+import io.github.syrou.reaktiv.core.util.CopyOnWriteRegistry
 import io.github.syrou.reaktiv.core.util.ReaktivDebug
 import io.github.syrou.reaktiv.core.util.reaktivJson
 import io.github.syrou.reaktiv.core.util.selectState
@@ -191,6 +192,7 @@ public class NavigationLogic internal constructor(
     private var crashListener: CrashListener? = null
     private val overlayOwners = MutableStateFlow(0)
     private val inFlight = AtomicReference<InFlightNavigation?>(null)
+    private val guardsToRecheck = CopyOnWriteRegistry<String>()
 
     internal val locationCodec: LocationCodec by lazy {
         LocationCodec(precomputedData, reaktivJson(storeAccessor.serializersModule))
@@ -453,6 +455,50 @@ public class NavigationLogic internal constructor(
         if (action is NavigationAction.ScrubUpdate || action is NavigationAction.ScrubEnd) return
         invokeLifecycleCallbacks(state.backStack)
         historySync?.onCommitted(action, state)
+        recheckCurrentGuard(state)
+    }
+
+    /**
+     * Marks every entry in the back stack whose screen names [action] in [Navigatable.guardDecidesAgainOn], so its
+     * guard decides again once the entry is the current one, see [recheckGuard]. The navigation module's middleware
+     * calls it once an action that is not a navigation action is applied.
+     */
+    internal suspend fun onApplied(action: ModuleAction) {
+        val state = getCurrentNavigationState()
+        val marked = state.backStack.filter { it.navigatable.guardDecidesAgainOn?.invoke(action) == true }
+        if (marked.isEmpty()) return
+        marked.forEach { guardsToRecheck.add(it.stableKey) }
+        recheckCurrentGuard(state)
+    }
+
+    private fun recheckCurrentGuard(state: NavigationState) {
+        val entry = state.currentEntry
+        if (entry.stableKey in guardsToRecheck.snapshot()) logicScope.launch { recheckGuard(entry) }
+    }
+
+    /**
+     * Runs the guard of [entry] again with the params it holds, once no other navigation is in flight and the entry is
+     * still the current one, and carries out its answer as entering the screen would, see
+     * [Navigatable.guardDecidesAgainOn]. An entry that is no longer the current one keeps its mark, so its guard
+     * decides again the next time it is.
+     */
+    private suspend fun recheckGuard(entry: NavigationEntry) {
+        if (isExternallyDriven()) return
+        bootstrapCompleted.await()
+        serialized {
+            val state = getCurrentNavigationState()
+            if (state.currentEntry.stableKey != entry.stableKey || !guardsToRecheck.remove(entry.stableKey)) {
+                return@serialized
+            }
+            val resolution = precomputedData.routeResolver.resolve(entry.path) ?: return@serialized
+            val builder = NavigationBuilder(storeAccessor).params(entry.params).navigateTo(entry.path, replaceCurrent = true)
+            val step = builder.operations.single()
+            ReaktivDebug.nav("Guard of ${entry.path} decides again")
+            when (val evaluation = StepGuard(guardVantage(builder, state)).evaluate(entry.path, resolution, step)) {
+                GuardEvaluation.Reject -> navigateBack(expectedTopKey = entry.stableKey)
+                else -> guardOutcome(evaluation, builder, step)
+            }
+        }
     }
 
     @Deprecated(
@@ -1974,6 +2020,7 @@ public class NavigationLogic internal constructor(
 
         removedLifecycles.forEach { (key, lifecycle) ->
             entryLifecycles.remove(key)
+            guardsToRecheck.remove(key)
             val navigatable = lifecycle.entry.navigatable
             val exitSpec = if (navigatable is Modal) modalExitSpec(navigatable) else popExitSpec(navigatable)
             val exitMs = exitSpec?.transition?.durationMillis?.toLong() ?: 0L

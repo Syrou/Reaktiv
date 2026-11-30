@@ -11573,3 +11573,38 @@ and lists still read as their JSON text. Code that stripped the quotes from `get
 enum no longer needs to.
 
 ---
+
+### [AD-210] A screen's own guard can decide again after an action
+
+**Type:** Addition
+
+**Grep:** `override val guard`
+**File glob:** `**/*.kt`
+
+**Example:**
+```kotlin
+object PlanOfferScreen : Screen {
+    override val route = "plan-offer"
+    override val enterTransition = NavTransition.Fade
+    override val exitTransition = NavTransition.FadeOut
+    override val guard: NavigationGuard = { store ->
+        if (store.selectState<PlanState>().value.hasInsights) GuardResult.RedirectTo(InsightsScreen)
+        else GuardResult.Allow
+    }
+    override val guardDecidesAgainOn: (ModuleAction) -> Boolean = { it is PlanAction.SetPlan }
+
+    @Composable
+    override fun Content(params: Params) { /* offers a plan */ }
+}
+```
+
+**Notes:** `Navigatable.guardDecidesAgainOn` names the actions after which the screen's own
+`guard` (AD-200) decides again. Once such an action is applied while the entry is in the back
+stack, the guard runs again with the entry's params as soon as the entry is the current one,
+through the navigation lock and the loading threshold (AD-205), and its answer is carried out as
+on entering: an allow keeps the entry, a redirect replaces it with the destination, and a
+rejection steps back from it. The `intercept` guards around it are not asked again. It is set off
+by the dispatched action rather than by observing state, so name the action that reports the
+change. Without it a guard still runs only when its screen is entered.
+
+---
