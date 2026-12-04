@@ -3,6 +3,7 @@ package io.github.syrou.reaktiv.devtools
 import io.github.syrou.reaktiv.core.ExperimentalReaktivApi
 import io.github.syrou.reaktiv.core.Store
 import io.github.syrou.reaktiv.core.createStore
+import io.github.syrou.reaktiv.core.util.reaktivJson
 import io.github.syrou.reaktiv.core.util.selectState
 import io.github.syrou.reaktiv.devtools.client.DevToolsConnection
 import io.github.syrou.reaktiv.devtools.middleware.DevToolsConfig
@@ -17,6 +18,13 @@ import io.github.syrou.reaktiv.introspection.tooling.ToolingService
 import io.github.syrou.reaktiv.introspection.tooling.ToolingServiceContext
 import io.github.syrou.reaktiv.introspection.tooling.ToolingState
 import io.github.syrou.reaktiv.introspection.tooling.createToolingModule
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.request.request
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -24,7 +32,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -41,6 +51,7 @@ private class EchoService : ToolingService {
 
     override suspend fun onRequest(request: String, payload: JsonElement): JsonElement? = when (request) {
         "echo" -> payload
+        "greet" -> JsonPrimitive("hello from the device")
         "fail" -> throw IllegalStateException("echo broke")
         else -> null
     }
@@ -66,6 +77,8 @@ class ServiceRequestE2ETest {
         stores.forEach { runCatching { it.cleanup() } }
         server.stop()
     }
+
+    private val json = reaktivJson(encodeDefaults = true)
 
     private suspend fun publisher(allowRemoteRequests: Boolean = true): Store {
         val store = createStore {
@@ -137,6 +150,18 @@ class ServiceRequestE2ETest {
         return assertNotNull(reply, "no reply to $request")
     }
 
+    private suspend fun http(method: HttpMethod, path: String, body: String? = null): Pair<HttpStatusCode, String> =
+        HttpClient(CIO).use { client ->
+            val response = client.request("http://127.0.0.1:$serverPort$path") {
+                this.method = method
+                body?.let { setBody(it) }
+            }
+            response.status to response.bodyAsText()
+        }
+
+    private fun errorOf(body: String): String =
+        (json.parseToJsonElement(body) as JsonObject).getValue("error").let { (it as JsonPrimitive).content }
+
     @Test
     fun `an orchestrator request reaches the named service and its answer comes back`() = runBlocking {
         publisher()
@@ -178,5 +203,53 @@ class ServiceRequestE2ETest {
 
         assertEquals("Remote requests are turned off on this device", reply.error)
         assertNull(reply.result)
+    }
+
+    @Test
+    fun `a GET to the server endpoint answers with the publisher's result`() = runBlocking {
+        publisher()
+
+        val (status, body) = http(HttpMethod.Get, "/api/services/echo/greet")
+
+        assertEquals(HttpStatusCode.OK, status)
+        assertEquals(JsonPrimitive("hello from the device"), json.parseToJsonElement(body))
+    }
+
+    @Test
+    fun `a POST to the server endpoint hands its body to the service`() = runBlocking {
+        publisher()
+        val payload = buildJsonObject { put("route", JsonPrimitive("home")) }
+
+        val (status, body) = http(HttpMethod.Post, "/api/services/echo/echo", payload.toString())
+
+        assertEquals(HttpStatusCode.OK, status)
+        assertEquals(payload, json.parseToJsonElement(body))
+    }
+
+    @Test
+    fun `the server endpoint says when no device is publishing`() = runBlocking {
+        val (status, body) = http(HttpMethod.Get, "/api/services/navigation-links/map")
+
+        assertEquals(HttpStatusCode.ServiceUnavailable, status)
+        assertEquals("No device is publishing. Connect an app to this server as the publisher first.", errorOf(body))
+    }
+
+    @Test
+    fun `the server endpoint passes on the device's error`() = runBlocking {
+        publisher()
+
+        val (status, body) = http(HttpMethod.Get, "/api/services/missing/map")
+
+        assertEquals(HttpStatusCode.BadGateway, status)
+        assertEquals("No tooling service named 'missing' on this device", errorOf(body))
+    }
+
+    @Test
+    fun `the server endpoint refuses a body that is not JSON`() = runBlocking {
+        publisher()
+
+        val (status, _) = http(HttpMethod.Post, "/api/services/echo/echo", "{not json")
+
+        assertEquals(HttpStatusCode.BadRequest, status)
     }
 }

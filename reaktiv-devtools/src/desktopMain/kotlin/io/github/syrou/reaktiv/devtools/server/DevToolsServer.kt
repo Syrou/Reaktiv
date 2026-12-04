@@ -2,17 +2,26 @@ package io.github.syrou.reaktiv.devtools.server
 
 import io.github.syrou.reaktiv.devtools.protocol.DevToolsMessage
 import io.github.syrou.reaktiv.devtools.protocol.DevToolsProtocol
+import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
 import io.ktor.server.cio.*
 import io.ktor.server.engine.*
 import io.ktor.server.plugins.contentnegotiation.*
+import io.ktor.server.request.*
+import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import io.ktor.server.util.*
 import io.ktor.server.websocket.*
 import io.ktor.websocket.*
 import io.github.syrou.reaktiv.core.util.ReaktivDebug
 import io.github.syrou.reaktiv.core.util.reaktivJson
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -61,6 +70,7 @@ public object DevToolsServer {
     public fun start(port: Int = 8080, host: String = "0.0.0.0", uiPath: String? = null) {
         println("DevTools Server: Starting on http://$host:$port")
         println("DevTools Server: WebSocket endpoint at ws://$host:$port/ws")
+        println("DevTools Server: Publisher service requests at http://$host:$port/api/services/{service}/{request}")
 
         if (uiPath != null) {
             println("DevTools Server: UI will be available at http://$host:$port")
@@ -152,10 +162,47 @@ public object DevToolsServer {
                 handleWebSocketConnection(clientManager)
             }
 
+            route("/api/services/{service}/{request}") {
+                get { askPublisher(clientManager, JsonNull) }
+                post {
+                    val payload = try {
+                        json.parseToJsonElement(call.receiveText())
+                    } catch (e: SerializationException) {
+                        respondError(HttpStatusCode.BadRequest, "The body is not JSON: ${e.message}")
+                        return@post
+                    }
+                    askPublisher(clientManager, payload)
+                }
+            }
+
             if (uiPath != null) {
                 staticFiles(uiPath)
             }
         }
+    }
+
+    private suspend fun RoutingContext.askPublisher(clientManager: ClientManager, payload: JsonElement) {
+        val service = call.parameters.getOrFail("service")
+        val request = call.parameters.getOrFail("request")
+        when (val answer = clientManager.askPublisher(service, request, payload, SERVICE_REQUEST_TIMEOUT)) {
+            PublisherAnswer.NoPublisher -> respondError(
+                HttpStatusCode.ServiceUnavailable,
+                "No device is publishing. Connect an app to this server as the publisher first."
+            )
+            PublisherAnswer.TimedOut -> respondError(
+                HttpStatusCode.GatewayTimeout,
+                "The publisher did not answer '$service' '$request' within $SERVICE_REQUEST_TIMEOUT."
+            )
+            is PublisherAnswer.Replied -> when (val result = answer.reply.result) {
+                null -> respondError(HttpStatusCode.BadGateway, answer.reply.error ?: "The publisher answered without a result.")
+                else -> call.respondText(json.encodeToString(JsonElement.serializer(), result), ContentType.Application.Json)
+            }
+        }
+    }
+
+    private suspend fun RoutingContext.respondError(status: HttpStatusCode, message: String) {
+        val body = buildJsonObject { put("error", JsonPrimitive(message)) }
+        call.respondText(json.encodeToString(JsonElement.serializer(), body), ContentType.Application.Json, status)
     }
 
     private suspend fun DefaultWebSocketServerSession.refuse(registration: DevToolsMessage.ClientRegistration) {
@@ -199,3 +246,5 @@ public object DevToolsServer {
     )
     public fun getClientManager(): ClientManager = latestClientManager
 }
+
+private val SERVICE_REQUEST_TIMEOUT = 15.seconds

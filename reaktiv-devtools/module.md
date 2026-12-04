@@ -101,6 +101,22 @@ The Nav tab then opens on a map of every route the app can navigate to:
 Opening links on the device can be turned off with `NavigationLinks(allowOpening = false)`, and every
 remote request with `DevToolsConfig(allowRemoteRequests = false)`.
 
+### 5. Optional: ask the device from a script
+
+The server answers HTTP requests for the publisher's tooling services, so a script on the same machine
+can ask the running app without the UI:
+
+```bash
+curl http://localhost:8080/api/services/navigation-links/map
+curl -X POST -d '{"link":"news/article/kotlin"}' http://localhost:8080/api/services/navigation-links/open
+```
+
+`GET /api/services/{service}/{request}` sends the request to the named service on the current
+publisher and answers with its result as JSON. `POST` sends the JSON body as the payload. The `map`
+request of `NavigationLinks` returns the same map `NavigationModule.linkMap()` produces. Without a live
+publisher the server answers 503, a device that takes longer than 15 seconds gives 504, and a service
+that refuses gives 502 with its error, all as `{"error": "..."}`.
+
 ---
 
 ## Running the Server and UI
