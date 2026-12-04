@@ -9,6 +9,7 @@ import io.github.syrou.reaktiv.devtools.protocol.ClientInfo
 import io.github.syrou.reaktiv.devtools.protocol.ClientRole
 import io.github.syrou.reaktiv.devtools.protocol.DevToolsMessage
 import io.ktor.websocket.*
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -17,7 +18,10 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonElement
+import kotlin.time.Duration
 
 /**
  * Represents a ghost device imported from a recorded session.
@@ -39,11 +43,15 @@ public class ClientManager {
     private val outbound = mutableMapOf<String, Outbound>()
     private val ghostDevices = mutableMapOf<String, GhostDevice>()
     private var currentPublisherId: String? = null
+    private val serverRequests = mutableMapOf<String, ServerRequest>()
+    private var serverRequestCount = 0L
 
     private val json = reaktivJson()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private class Outbound(val queue: Channel<DevToolsMessage>, val writer: Job)
+
+    private class ServerRequest(val publisherId: String, val reply: CompletableDeferred<DevToolsMessage.ServiceReply>)
 
     internal suspend fun receive(
         senderId: String?,
@@ -61,11 +69,39 @@ public class ClientManager {
             is DevToolsMessage.GhostSessionRequest -> senderId?.let { restoreGhostTo(it, message.ghostClientId) }
             is DevToolsMessage.ClientStatus -> orchestrators().forEach { enqueue(it, message) }
             is DevToolsMessage.Targeted -> enqueue(message.targetClientId, message)
+            is DevToolsMessage.ServiceReply -> if (!answerServerRequest(senderId, message)) senderId?.let { relay(it, message) }
             is DevToolsMessage.ActionDispatched,
             is DevToolsMessage.StateSync,
             is DevToolsMessage.FromClient -> senderId?.let { relay(it, message) }
             else -> ReaktivDebug.general("DevTools Server: Ignored ${message::class.simpleName} from $senderId")
         }
+    }
+
+    internal suspend fun askPublisher(
+        service: String,
+        request: String,
+        payload: JsonElement,
+        timeout: Duration
+    ): PublisherAnswer {
+        val (requestId, reply) = mutex.withLock {
+            val publisherId = currentPublisherId?.takeIf { it in clients } ?: return PublisherAnswer.NoPublisher
+            val requestId = "server-request-${++serverRequestCount}"
+            val reply = CompletableDeferred<DevToolsMessage.ServiceReply>()
+            serverRequests[requestId] = ServerRequest(publisherId, reply)
+            enqueue(publisherId, DevToolsMessage.ServiceRequest(publisherId, requestId, service, request, payload))
+            requestId to reply
+        }
+        val answer = withTimeoutOrNull(timeout) { reply.await() }
+        if (answer == null) mutex.withLock { serverRequests.remove(requestId) }
+        return answer?.let { PublisherAnswer.Replied(it) } ?: PublisherAnswer.TimedOut
+    }
+
+    private fun answerServerRequest(senderId: String?, reply: DevToolsMessage.ServiceReply): Boolean {
+        val pending = serverRequests[reply.requestId] ?: return false
+        if (senderId != pending.publisherId || reply.clientId != pending.publisherId) return false
+        serverRequests.remove(reply.requestId)
+        pending.reply.complete(reply)
+        return true
     }
 
     internal suspend fun unregisterSession(clientId: String, session: WebSocketSession): Unit = mutex.withLock {
@@ -462,6 +498,14 @@ public class ClientManager {
         DeprecationLevel.WARNING
     )
     public suspend fun getCurrentPublisher(): String? = currentPublisher()
+}
+
+internal sealed interface PublisherAnswer {
+    data object NoPublisher : PublisherAnswer
+
+    data object TimedOut : PublisherAnswer
+
+    data class Replied(val reply: DevToolsMessage.ServiceReply) : PublisherAnswer
 }
 
 private const val SERVER_INTERNAL: String =

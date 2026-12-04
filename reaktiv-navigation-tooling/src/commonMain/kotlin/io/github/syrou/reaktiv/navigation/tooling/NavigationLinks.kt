@@ -42,9 +42,15 @@ public class NavigationLinks(private val allowOpening: Boolean = true) : Tooling
     }
 
     override suspend fun onRequest(request: String, payload: JsonElement): JsonElement? = when (request) {
+        MAP_REQUEST -> map()
         OPEN_REQUEST -> open(payload)
         APP_LINKS_REQUEST -> appLinks(payload)
         else -> null
+    }
+
+    private fun map(): JsonElement? {
+        val module = storeAccessor?.getModule<NavigationModule>() ?: return null
+        return json.encodeToJsonElement(NavigationLinkMap.serializer(), module.linkMap())
     }
 
     private fun appLinks(payload: JsonElement): JsonElement? {
@@ -69,6 +75,7 @@ public class NavigationLinks(private val allowOpening: Boolean = true) : Tooling
     public companion object {
         public const val SERVICE_NAME: String = "navigation-links"
         public const val EXTENSION_KEY: String = "navigation.links"
+        public const val MAP_REQUEST: String = "map"
         public const val OPEN_REQUEST: String = "open"
         public const val APP_LINKS_REQUEST: String = "app-links"
 

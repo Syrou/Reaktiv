@@ -21,6 +21,8 @@ final class io.github.syrou.reaktiv.navigation.tooling/NavigationLinks : io.gith
             final fun <get-APP_LINKS_REQUEST>(): kotlin/String // io.github.syrou.reaktiv.navigation.tooling/NavigationLinks.Companion.APP_LINKS_REQUEST.<get-APP_LINKS_REQUEST>|<get-APP_LINKS_REQUEST>(){}[0]
         final const val EXTENSION_KEY // io.github.syrou.reaktiv.navigation.tooling/NavigationLinks.Companion.EXTENSION_KEY|{}EXTENSION_KEY[0]
             final fun <get-EXTENSION_KEY>(): kotlin/String // io.github.syrou.reaktiv.navigation.tooling/NavigationLinks.Companion.EXTENSION_KEY.<get-EXTENSION_KEY>|<get-EXTENSION_KEY>(){}[0]
+        final const val MAP_REQUEST // io.github.syrou.reaktiv.navigation.tooling/NavigationLinks.Companion.MAP_REQUEST|{}MAP_REQUEST[0]
+            final fun <get-MAP_REQUEST>(): kotlin/String // io.github.syrou.reaktiv.navigation.tooling/NavigationLinks.Companion.MAP_REQUEST.<get-MAP_REQUEST>|<get-MAP_REQUEST>(){}[0]
         final const val OPEN_REQUEST // io.github.syrou.reaktiv.navigation.tooling/NavigationLinks.Companion.OPEN_REQUEST|{}OPEN_REQUEST[0]
             final fun <get-OPEN_REQUEST>(): kotlin/String // io.github.syrou.reaktiv.navigation.tooling/NavigationLinks.Companion.OPEN_REQUEST.<get-OPEN_REQUEST>|<get-OPEN_REQUEST>(){}[0]
         final const val SERVICE_NAME // io.github.syrou.reaktiv.navigation.tooling/NavigationLinks.Companion.SERVICE_NAME|{}SERVICE_NAME[0]

@@ -11608,3 +11608,33 @@ by the dispatched action rather than by observing state, so name the action that
 change. Without it a guard still runs only when its screen is entered.
 
 ---
+
+### [AD-211] The DevTools server asks the publisher's tooling services over HTTP
+
+**Type:** Addition
+
+**Grep:** `NavigationLinks.MAP_REQUEST`
+**File glob:** `**/*.kt`
+
+**Example:**
+```kotlin
+createToolingModule(config, platformContext) {
+    install(DevToolsService(DevToolsConfig(serverUrl = "ws://10.0.2.2:8080/ws", defaultRole = ClientRole.PUBLISHER)))
+    install(NavigationLinks())
+}
+
+// From a script on the machine running the server:
+// curl http://localhost:8080/api/services/navigation-links/map
+// curl -X POST -d '{"link":"news/article/kotlin"}' http://localhost:8080/api/services/navigation-links/open
+```
+
+**Notes:** `GET /api/services/{service}/{request}` sends the request to the tooling service on the
+current publisher and answers with its result as JSON. `POST` does the same with the JSON body as the
+payload. It answers 503 when no live device is publishing, 504 when the device does not answer within
+15 seconds, 502 with the device's error when the service refuses, and 400 for a body that is not JSON.
+Errors come as `{"error": "..."}`. The device must be the publisher and allow remote requests
+(`DevToolsConfig.allowRemoteRequests`). `NavigationLinks` answers the new `map` request
+(`NavigationLinks.MAP_REQUEST`) with `NavigationModule.linkMap()`, the same map it publishes to the UI,
+so a script can read every route, alias and guard of the running app.
+
+---

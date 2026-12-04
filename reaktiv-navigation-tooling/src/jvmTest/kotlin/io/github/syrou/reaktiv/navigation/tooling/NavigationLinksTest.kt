@@ -94,6 +94,18 @@ class NavigationLinksTest {
     }
 
     @Test
+    fun `a map request answers with the link map`() = runTest {
+        val navigation = navigation()
+        val store = store(NavigationLinks(), navigation)
+        advanceUntilIdle()
+
+        val reply = store.selectLogic<ToolingLogic>().service(NavigationLinks.SERVICE_NAME)!!
+            .onRequest(NavigationLinks.MAP_REQUEST, JsonNull)
+
+        assertEquals(navigation.linkMap(), json.decodeFromJsonElement(NavigationLinkMap.serializer(), reply!!))
+    }
+
+    @Test
     fun `an open request opens the link and answers with the outcome`() = runTest {
         val store = store(NavigationLinks())
         advanceUntilIdle()

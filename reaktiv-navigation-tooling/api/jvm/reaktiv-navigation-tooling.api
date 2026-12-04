@@ -3,6 +3,7 @@ public final class io/github/syrou/reaktiv/navigation/tooling/NavigationLinks : 
 	public static final field APP_LINKS_REQUEST Ljava/lang/String;
 	public static final field Companion Lio/github/syrou/reaktiv/navigation/tooling/NavigationLinks$Companion;
 	public static final field EXTENSION_KEY Ljava/lang/String;
+	public static final field MAP_REQUEST Ljava/lang/String;
 	public static final field OPEN_REQUEST Ljava/lang/String;
 	public static final field SERVICE_NAME Ljava/lang/String;
 	public fun <init> ()V
