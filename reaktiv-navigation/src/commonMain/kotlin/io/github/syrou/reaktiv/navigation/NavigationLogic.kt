@@ -1472,11 +1472,18 @@ public class NavigationLogic internal constructor(
         return LinkTarget(cleanRoute, query + url.params, "deep link")
     }
 
+    private fun notFoundReason(target: LinkTarget): String? = when {
+        !precomputedData.routeResolver.isFullPath(target.route) ->
+            fullPathMessage(precomputedData.routeResolver, target.route, target.describedAs)
+        !precomputedData.hasAddress(target.route) -> noAddressMessage(target.route, target.describedAs)
+        else -> null
+    }
+
     private fun unresolvable(target: LinkTarget): ExternalOutcome.Unresolvable? =
-        if (precomputedData.notFoundScreen != null || precomputedData.routeResolver.isFullPath(target.route)) {
+        if (precomputedData.notFoundScreen != null) {
             null
         } else {
-            ExternalOutcome.Unresolvable(fullPathMessage(precomputedData.routeResolver, target.route, target.describedAs))
+            notFoundReason(target)?.let { ExternalOutcome.Unresolvable(it) }
         }
 
     private suspend fun followUrl(url: ExternalLocation.Url): ExternalOutcome {
@@ -1487,11 +1494,11 @@ public class NavigationLogic internal constructor(
         builder.clearBackStack()
         builder.params(target.params)
         val notFound = precomputedData.notFoundScreen
-        val fallback = if (!precomputedData.routeResolver.isFullPath(target.route) && notFound != null) {
-            val message = fullPathMessage(precomputedData.routeResolver, target.route, target.describedAs)
-            ReaktivDebug.warn("$message Landing on the notFoundScreen '${notFound.route}' instead.")
+        val reason = notFoundReason(target)
+        val fallback = if (reason != null && notFound != null) {
+            ReaktivDebug.warn("$reason Landing on the notFoundScreen '${notFound.route}' instead.")
             builder.navigateTo(notFound)
-            message
+            reason
         } else {
             builder.navigateTo(target.route, synthesizeBackstack = true)
             null

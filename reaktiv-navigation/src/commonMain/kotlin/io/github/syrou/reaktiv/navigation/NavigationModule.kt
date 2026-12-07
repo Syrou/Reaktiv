@@ -427,10 +427,37 @@ public data class PrecomputedNavigationData(
 
     internal val graphIndex: GraphIndex get() = routeResolver.graphIndex
 
-    internal fun isAddressable(navigatable: Navigatable): Boolean =
-        navigatable.renderLayer != RenderLayer.SYSTEM &&
+    private val unaddressableGraphPaths: List<String> by lazy {
+        graphDefinitions.values
+            .filter { it.declaration?.addressable == false }
+            .mapNotNull { graphIndex.path(it.route) }
+    }
+
+    internal fun isAddressable(navigatable: Navigatable, path: String): Boolean =
+        hasAddress(navigatable, path) &&
+            navigatable.renderLayer != RenderLayer.SYSTEM &&
             navigatable !is LoadingModal &&
             navigatable != crashScreen
+
+    internal fun hasAddress(navigatable: Navigatable, path: String): Boolean =
+        navigatable.addressable && liesInAddressableGraphs(path)
+
+    internal fun hasAddress(graph: NavigationGraph): Boolean =
+        graphIndex.path(graph.route)?.let(::liesInAddressableGraphs) ?: true
+
+    internal fun hasAddress(location: String): Boolean {
+        val resolution = routeResolver.resolve(location)
+        val graphId = if (resolution == null) graphIndex.idForPath(location) else resolution.requestedGraphId
+        val graph = graphId?.let { graphDefinitions[it] }
+        return when {
+            graph != null -> hasAddress(graph)
+            resolution != null -> hasAddress(resolution.targetNavigatable, resolution.path ?: normalizePath(location))
+            else -> false
+        }
+    }
+
+    private fun liesInAddressableGraphs(path: String): Boolean =
+        unaddressableGraphPaths.none { path == it || path.startsWith("$it/") }
 
     internal val staticRootStart: Navigatable? by lazy {
         when (val dest = graphDefinitions[ROOT_GRAPH]?.startDestination) {
@@ -567,13 +594,7 @@ public data class PrecomputedNavigationData(
                 notFoundScreen = notFoundScreen
             )
 
-            deepLinkAliases.forEach { alias ->
-                require(routeResolver.isFullPath(alias.targetRoute)) {
-                    fullPathMessage(routeResolver, alias.targetRoute, "alias target for '${alias.pattern}'")
-                }
-            }
-
-            return PrecomputedNavigationData(
+            val data = PrecomputedNavigationData(
                 routeResolver = routeResolver,
                 availableNavigatables = availableNavigatables,
                 graphDefinitions = graphs,
@@ -590,6 +611,18 @@ public data class PrecomputedNavigationData(
                 rootDestinationPaths = rootDestinationPaths,
                 loadingModal = loadingModal
             )
+
+            deepLinkAliases.forEach { alias ->
+                val describedAs = "alias target for '${alias.pattern}'"
+                require(routeResolver.isFullPath(alias.targetRoute)) {
+                    fullPathMessage(routeResolver, alias.targetRoute, describedAs)
+                }
+                require(data.hasAddress(alias.targetRoute)) {
+                    noAddressMessage(alias.targetRoute, describedAs)
+                }
+            }
+
+            return data
         }
     }
 }
@@ -638,6 +671,10 @@ internal fun fullPathMessage(resolver: RouteResolver, route: String, describedAs
     return "The $describedAs '$route' is not a full path. Deep links must name the full path " +
         "from the root graph, such as 'home/releases/release-info'. $hint"
 }
+
+internal fun noAddressMessage(route: String, describedAs: String): String =
+    "The $describedAs '$route' leads to a route that has no address, so no link can open it and only " +
+        "the app itself navigates there. Its screen or modal, or a graph around it, sets addressable = false."
 
 // Internal computation function
 private fun computeNavigationDerivedState(

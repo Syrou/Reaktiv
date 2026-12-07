@@ -28,7 +28,7 @@ internal class LocationCodec(
     private val json: Json
 ) {
 
-    fun isAddressable(entry: NavigationEntry): Boolean = precomputedData.isAddressable(entry.navigatable)
+    fun isAddressable(entry: NavigationEntry): Boolean = precomputedData.isAddressable(entry.navigatable, entry.path)
 
     fun snapshotOf(backStack: List<NavigationEntry>): LocationSnapshot =
         LocationSnapshot(backStack.filter(::isAddressable).map(::snapshotEntryOf))
@@ -101,7 +101,9 @@ internal class LocationCodec(
     }
 
     private fun decodeEntry(entry: SnapshotEntry, index: Int): NavigationEntry? {
-        val navigatable = precomputedData.routeToNavigatable[entry.path] ?: return null
+        val navigatable = precomputedData.routeToNavigatable[entry.path]
+            ?.takeIf { precomputedData.isAddressable(it, entry.path) }
+            ?: return null
         val params = try {
             json.decodeFromJsonElement(Params.serializer(), JsonObject(mapOf("values" to entry.params)))
         } catch (e: SerializationException) {

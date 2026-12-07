@@ -818,6 +818,7 @@ public final class io/github/syrou/reaktiv/navigation/definition/Dismissal$Compa
 }
 
 public abstract interface class io/github/syrou/reaktiv/navigation/definition/Graph : io/github/syrou/reaktiv/navigation/definition/NavigationNode, io/github/syrou/reaktiv/navigation/transition/TransitionSpec {
+	public fun getAddressable ()Z
 	public fun getDismissIndicatorBackground-0d7_KjU ()J
 	public fun getDismissIndicatorColor-0d7_KjU ()J
 	public fun getDismissIndicatorPlacement ()Lio/github/syrou/reaktiv/navigation/definition/DismissIndicatorPlacement;
@@ -834,6 +835,7 @@ public abstract interface class io/github/syrou/reaktiv/navigation/definition/Gr
 }
 
 public final class io/github/syrou/reaktiv/navigation/definition/Graph$DefaultImpls {
+	public static fun getAddressable (Lio/github/syrou/reaktiv/navigation/definition/Graph;)Z
 	public static fun getDismissIndicatorBackground-0d7_KjU (Lio/github/syrou/reaktiv/navigation/definition/Graph;)J
 	public static fun getDismissIndicatorColor-0d7_KjU (Lio/github/syrou/reaktiv/navigation/definition/Graph;)J
 	public static fun getDismissIndicatorPlacement (Lio/github/syrou/reaktiv/navigation/definition/Graph;)Lio/github/syrou/reaktiv/navigation/definition/DismissIndicatorPlacement;
@@ -861,6 +863,7 @@ public abstract interface class io/github/syrou/reaktiv/navigation/definition/Lo
 
 public final class io/github/syrou/reaktiv/navigation/definition/LoadingModal$DefaultImpls {
 	public static fun getActionResource (Lio/github/syrou/reaktiv/navigation/definition/LoadingModal;)Lkotlin/jvm/functions/Function2;
+	public static fun getAddressable (Lio/github/syrou/reaktiv/navigation/definition/LoadingModal;)Z
 	public static fun getBackGestureEnabled (Lio/github/syrou/reaktiv/navigation/definition/LoadingModal;)Z
 	public static fun getBackgroundDimAlpha (Lio/github/syrou/reaktiv/navigation/definition/LoadingModal;)F
 	public static fun getContentInsets (Lio/github/syrou/reaktiv/navigation/definition/LoadingModal;)Lio/github/syrou/reaktiv/navigation/definition/ContentInsets;
@@ -901,6 +904,7 @@ public abstract interface class io/github/syrou/reaktiv/navigation/definition/Mo
 
 public final class io/github/syrou/reaktiv/navigation/definition/Modal$DefaultImpls {
 	public static fun getActionResource (Lio/github/syrou/reaktiv/navigation/definition/Modal;)Lkotlin/jvm/functions/Function2;
+	public static fun getAddressable (Lio/github/syrou/reaktiv/navigation/definition/Modal;)Z
 	public static fun getBackGestureEnabled (Lio/github/syrou/reaktiv/navigation/definition/Modal;)Z
 	public static fun getBackgroundDimAlpha (Lio/github/syrou/reaktiv/navigation/definition/Modal;)F
 	public static fun getContentInsets (Lio/github/syrou/reaktiv/navigation/definition/Modal;)Lio/github/syrou/reaktiv/navigation/definition/ContentInsets;
@@ -980,6 +984,7 @@ public final class io/github/syrou/reaktiv/navigation/definition/MutableNavigati
 public abstract interface class io/github/syrou/reaktiv/navigation/definition/Navigatable : io/github/syrou/reaktiv/navigation/definition/NavigationNode, io/github/syrou/reaktiv/navigation/transition/TransitionSpec {
 	public abstract fun Content (Lio/github/syrou/reaktiv/navigation/param/Params;Landroidx/compose/runtime/Composer;I)V
 	public abstract fun getActionResource ()Lkotlin/jvm/functions/Function2;
+	public fun getAddressable ()Z
 	public fun getBackGestureEnabled ()Z
 	public fun getContentInsets ()Lio/github/syrou/reaktiv/navigation/definition/ContentInsets;
 	public fun getDismissIndicatorBackground-0d7_KjU ()J
@@ -1004,6 +1009,7 @@ public abstract interface class io/github/syrou/reaktiv/navigation/definition/Na
 }
 
 public final class io/github/syrou/reaktiv/navigation/definition/Navigatable$DefaultImpls {
+	public static fun getAddressable (Lio/github/syrou/reaktiv/navigation/definition/Navigatable;)Z
 	public static fun getBackGestureEnabled (Lio/github/syrou/reaktiv/navigation/definition/Navigatable;)Z
 	public static fun getContentInsets (Lio/github/syrou/reaktiv/navigation/definition/Navigatable;)Lio/github/syrou/reaktiv/navigation/definition/ContentInsets;
 	public static fun getDismissIndicatorBackground-0d7_KjU (Lio/github/syrou/reaktiv/navigation/definition/Navigatable;)J
@@ -1172,6 +1178,7 @@ public abstract interface class io/github/syrou/reaktiv/navigation/definition/Sc
 
 public final class io/github/syrou/reaktiv/navigation/definition/Screen$DefaultImpls {
 	public static fun getActionResource (Lio/github/syrou/reaktiv/navigation/definition/Screen;)Lkotlin/jvm/functions/Function2;
+	public static fun getAddressable (Lio/github/syrou/reaktiv/navigation/definition/Screen;)Z
 	public static fun getBackGestureEnabled (Lio/github/syrou/reaktiv/navigation/definition/Screen;)Z
 	public static fun getContentInsets (Lio/github/syrou/reaktiv/navigation/definition/Screen;)Lio/github/syrou/reaktiv/navigation/definition/ContentInsets;
 	public static fun getDismissIndicatorBackground-0d7_KjU (Lio/github/syrou/reaktiv/navigation/definition/Screen;)J

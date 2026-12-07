@@ -119,4 +119,12 @@ public interface Graph : NavigationNode, TransitionSpec {
     public val startAnchorsChildren: Boolean get() = true
 
     public val paneLayout: PaneLayout? get() = null
+
+    /**
+     * Whether links and web addresses can open this graph and what is inside it.
+     *
+     * `false` takes the address away from the graph and from every screen, modal and graph nested in it, which
+     * cannot opt back in. See [Navigatable.addressable].
+     */
+    public val addressable: Boolean get() = true
 }

@@ -327,6 +327,56 @@ val navigationModule = createNavigationModule {
 store.navigation { navigateDeepLink("artist/invite/abc123") }
 ```
 
+### Routes without an address
+
+Every screen, modal and graph has an address by default. Set `addressable = false` on a destination
+that only the app itself navigates to, such as a forced update page, a critical error page, a
+confirmation dialog or the steps of a flow that must start inside the app. A graph declared from a
+`Graph` object can do the same for everything inside it:
+
+```kotlin
+object ForcedUpdateScreen : Screen {
+    override val route = "forced-update"
+    override val enterTransition = NavTransition.Fade
+    override val exitTransition = NavTransition.FadeOut
+    override val addressable = false
+
+    @Composable
+    override fun Content(params: Params) { /* asks for the update */ }
+}
+
+object CheckoutGraph : Graph {
+    override val route = "checkout"
+    override val addressable = false
+}
+
+rootGraph {
+    start(HomeScreen)
+    screens(HomeScreen, ForcedUpdateScreen)
+    graph(CheckoutGraph) {
+        start(CartScreen)
+        screens(CartScreen, PaymentScreen)
+    }
+}
+```
+
+A graph without an address takes it away from every screen, modal and graph nested in it, and
+nothing inside can opt back in. A screen registered in two graphs has an address only at the full
+path whose graphs all have one.
+
+- A link, a deep link, an alias or a web address that leads to such a route, or names a graph
+  without an address, is treated like an unknown path. It lands on the `notFoundScreen` when one is
+  configured and is otherwise not found, as `LinkOutcome.NotFound` from `openLink` or
+  `RouteNotFoundException` from `navigateDeepLink`, with a reason that says the route has no address.
+- A link to a graph that has an address opens its start the way the app does, even when that start
+  has no address of its own.
+- An alias whose target has no address fails when the navigation module is built.
+- The browser address and history skip these routes, so a reload in the middle of a checkout reopens
+  the last screen before it that has an address.
+- The link map reports them as `Internal`.
+- Inside the app nothing changes: `navigateTo` with the object or the path, back, `popUpTo`, guard
+  redirects and start destinations reach them as before.
+
 ---
 
 ## Running in a Browser
@@ -334,9 +384,10 @@ store.navigation { navigateDeepLink("artist/invite/abc123") }
 A wasm app in a top-level browser window behaves the way people expect from a web page, with no
 extra wiring:
 
-- the address bar names the current screen, so any screen can be bookmarked or shared
+- the address bar names the current screen, so any screen with an address can be bookmarked or shared
 - every navigation adds a browser history entry, and the back and forward buttons move through them
-- a reload restores the exact stack, including params such as numbers and objects
+- a reload restores the exact stack, including params such as numbers and objects, leaving out
+  routes without an address
 - a shared link opens the screen it names with its parent screens beneath it, while browser back
   returns to the page the visitor came from
 
@@ -456,7 +507,7 @@ map.routes.forEach { route ->
 `linkMap()` returns a serializable description of the module:
 - `routes`: every registered path with its screen, its own route, its graph, its path params, the
   guards in front of it and whether a link can reach it
-- `graphs`: every graph with its path, its parent and how it starts
+- `graphs`: every graph with its path, its parent, how it starts and whether a link can open it
 - `aliases`: every deep link alias with the route it leads to
 - `webPrefix`: the browser address prefix when browser history is active
 
@@ -466,8 +517,11 @@ map.routes.forEach { route ->
 |---|---|
 | `Linkable` | A link opens this route |
 | `Fallback` | The not found screen, shown for links that match nothing |
-| `Internal` | System layer screens, the loading modal and the crash screen, which no link reaches |
+| `Internal` | No address of its own. Links never open a route that sets `addressable = false` or sits in a graph that does. System layer screens, the loading modal and the crash screen are listed here too, since they never get a browser address |
 | `Shadowed` | Another route with the same shape wins, so links never land here |
+
+A graph is `Linkable` when it has a start and an address, and `Internal` when it is the root graph,
+has no start or has no address.
 
 ### App link files
 
@@ -506,8 +560,8 @@ println(files.androidDeepLinkIntentFilter)
 - Both filters are `null` when no path is chosen, because a filter without paths opens the app for every
   address on the host.
 
-Candidate paths are every linkable route, every graph that has a start, and every deep link alias
-whose pattern is a web address or a plain path. Path params become `*` and the web base path (from
+Candidate paths are every linkable route, every linkable graph, and every deep link alias whose
+pattern is a web address or a plain path. Path params become `*` and the web base path (from
 `browserHistory`, or `basePath`) is put in front. `paths` picks which of them to include, by the
 `path` of an `AppLinkPath`, and `null` includes them all. `files.candidates` always lists every path,
 so a tool can offer the full choice.
