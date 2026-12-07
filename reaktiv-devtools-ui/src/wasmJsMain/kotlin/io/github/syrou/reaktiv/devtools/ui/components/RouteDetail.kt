@@ -47,7 +47,7 @@ import io.github.syrou.reaktiv.devtools.ui.navmap.webPathOf
 internal fun MapAccess.explanation(): String = when (this) {
     MapAccess.Linkable -> "A link can open this route"
     MapAccess.Fallback -> "Shown when a link matches no route"
-    MapAccess.Internal -> "Not reachable by a link (system layer, loading or crash screen)"
+    MapAccess.Internal -> "No address of its own (addressable is false, or a system layer, loading or crash screen)"
     MapAccess.Shadowed -> "Another route with the same shape wins, so links never land here"
 }
 

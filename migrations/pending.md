@@ -11638,3 +11638,54 @@ Errors come as `{"error": "..."}`. The device must be the publisher and allow re
 so a script can read every route, alias and guard of the running app.
 
 ---
+
+### [AD-212] A screen, modal or graph can have no address
+
+**Type:** Addition
+
+**Grep:** `override val addressable`
+**File glob:** `**/*.kt`
+
+**Example:**
+```kotlin
+object ForcedUpdateScreen : Screen {
+    override val route = "forced-update"
+    override val enterTransition = NavTransition.Fade
+    override val exitTransition = NavTransition.FadeOut
+    override val addressable = false
+
+    @Composable
+    override fun Content(params: Params) { /* asks for the update */ }
+}
+
+object CheckoutGraph : Graph {
+    override val route = "checkout"
+    override val addressable = false
+}
+
+rootGraph {
+    start(HomeScreen)
+    screens(HomeScreen, ForcedUpdateScreen)
+    graph(CheckoutGraph) {
+        start(CartScreen)
+        screens(CartScreen, PaymentScreen)
+    }
+}
+```
+
+**Notes:** `Navigatable.addressable` and `Graph.addressable` default to `true`. A destination has an
+address when its own flag is `true` and every graph on its full path has one, so a graph's `false`
+covers everything nested in it, and a screen registered in two graphs has an address only at the
+path whose graphs all have one. A link, a deep link, an alias or a web address that leads to a route
+without an address, or names a graph without one, is handled like an unknown path: it lands on the
+`notFoundScreen` when one is configured, and otherwise `openLink` reports `LinkOutcome.NotFound` and
+`navigateDeepLink` throws `RouteNotFoundException`, with a reason that says the route has no address.
+An alias whose target has no address fails when the navigation module is built. The browser address
+and history skip these routes, as they skip system layer screens, so a reload reopens the last entry
+before them that has an address, and `linkMap()` reports such routes and graphs as
+`LinkAccess.Internal`. Navigation inside the app is unchanged, including `navigateTo` by object or
+path, back, `popUpTo`, guard redirects and start destinations. System layer screens keep opening from
+links as before and only stay out of the browser address. A graph declared by id alone always has an
+address, so declare it from a `Graph` object to take its address away.
+
+---

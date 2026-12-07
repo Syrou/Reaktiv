@@ -255,6 +255,17 @@ public interface Navigatable : NavigationNode, TransitionSpec {
         get() = emptySet()
 
     /**
+     * Whether a link, a web address or a restored browser history entry can open this screen or modal.
+     *
+     * Set it to `false` for a destination that only the app itself navigates to, such as a forced update page or a
+     * step of a flow that has to start inside the app. A link to it lands where a link to an unknown path would, and
+     * the browser address and history skip it. A [Graph] whose [Graph.addressable] is `false` takes the address away
+     * from everything inside it, whatever this says.
+     */
+    public val addressable: Boolean
+        get() = true
+
+    /**
      * A guard this screen or modal runs every time a navigation enters it, after the guards of every
      * `intercept` around it, with the params it is entered with.
      *

@@ -74,7 +74,8 @@ private fun linkGraph(graph: NavigationGraph, data: PrecomputedNavigationData, g
             null -> LinkStart.None
         }
     }
-    val access = if (id == ROOT_GRAPH || start == LinkStart.None) LinkAccess.Internal else LinkAccess.Linkable
+    val linkable = id != ROOT_GRAPH && start != LinkStart.None && data.hasAddress(graph)
+    val access = if (linkable) LinkAccess.Linkable else LinkAccess.Internal
     return LinkGraph(
         id = id,
         path = data.graphIndex.path(id).orEmpty(),
@@ -94,7 +95,7 @@ private fun linkRoute(
 ): LinkRoute {
     val template = RouteTemplate.parse(path)
     val access = when {
-        !data.isAddressable(navigatable) -> LinkAccess.Internal
+        !data.isAddressable(navigatable, path) -> LinkAccess.Internal
         navigatable == data.notFoundScreen -> LinkAccess.Fallback
         !resolvesTo(template, navigatable, data) -> LinkAccess.Shadowed
         else -> LinkAccess.Linkable
