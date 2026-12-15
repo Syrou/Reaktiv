@@ -11689,3 +11689,25 @@ links as before and only stay out of the browser address. A graph declared by id
 address, so declare it from a `Graph` object to take its address away.
 
 ---
+
+### [AD-213] The tracing plugin reports what it instruments only when asked
+
+**Type:** Addition
+
+**Grep:** `reaktivTracing {`
+**File glob:** `**/build.gradle.kts`
+
+**Example:**
+```kotlin
+reaktivTracing {
+    enableForTasksMatching("staging")
+    logTransformations.set(true)
+}
+```
+
+**Notes:** The compiler plugin used to report every method and dispatch it instruments as an info line on every
+compile. It now stays quiet unless `logTransformations` is set, which defaults to `false`. The project directory it
+makes source paths relative to is no longer a compile input, so the same sources compile to the same output, which the
+build cache can share, from any checkout.
+
+---

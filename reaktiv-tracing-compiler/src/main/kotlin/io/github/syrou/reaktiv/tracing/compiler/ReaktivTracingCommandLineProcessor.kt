@@ -14,6 +14,9 @@ object ReaktivTracingConfigurationKeys {
     val TRACE_PRIVATE_METHODS: CompilerConfigurationKey<Boolean> =
         CompilerConfigurationKey.create("tracePrivateMethods")
 
+    val LOG_TRANSFORMATIONS: CompilerConfigurationKey<Boolean> =
+        CompilerConfigurationKey.create("logTransformations")
+
     val GITHUB_REPO_URL: CompilerConfigurationKey<String> =
         CompilerConfigurationKey.create("githubRepoUrl")
 
@@ -40,6 +43,14 @@ class ReaktivTracingCommandLineProcessor : CommandLineProcessor {
             optionName = "tracePrivateMethods",
             valueDescription = "<true|false>",
             description = "Whether to trace private methods (default: false)",
+            required = false,
+            allowMultipleOccurrences = false
+        )
+
+        val OPTION_LOG_TRANSFORMATIONS = CliOption(
+            optionName = "logTransformations",
+            valueDescription = "<true|false>",
+            description = "Whether to report each instrumented method as an info line (default: false)",
             required = false,
             allowMultipleOccurrences = false
         )
@@ -73,6 +84,7 @@ class ReaktivTracingCommandLineProcessor : CommandLineProcessor {
 
     override val pluginOptions: Collection<AbstractCliOption> = listOf(
         OPTION_TRACE_PRIVATE,
+        OPTION_LOG_TRANSFORMATIONS,
         OPTION_GITHUB_REPO_URL,
         OPTION_GITHUB_BRANCH,
         OPTION_PROJECT_DIR
@@ -86,6 +98,9 @@ class ReaktivTracingCommandLineProcessor : CommandLineProcessor {
         when (option.optionName) {
             OPTION_TRACE_PRIVATE.optionName -> {
                 configuration.put(ReaktivTracingConfigurationKeys.TRACE_PRIVATE_METHODS, value.toBoolean())
+            }
+            OPTION_LOG_TRANSFORMATIONS.optionName -> {
+                configuration.put(ReaktivTracingConfigurationKeys.LOG_TRANSFORMATIONS, value.toBoolean())
             }
             OPTION_GITHUB_REPO_URL.optionName -> {
                 configuration.put(ReaktivTracingConfigurationKeys.GITHUB_REPO_URL, value)

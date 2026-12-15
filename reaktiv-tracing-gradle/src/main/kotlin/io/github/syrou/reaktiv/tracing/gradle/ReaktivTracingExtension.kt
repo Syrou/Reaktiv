@@ -192,6 +192,14 @@ interface ReaktivTracingExtension {
     }
 
     /**
+     * Whether the compiler reports each method and dispatch it instruments as an info line.
+     *
+     * Off by default, since a module with many logic methods otherwise prints a line per method on every compile.
+     * Turn it on to see what tracing covers.
+     */
+    val logTransformations: Property<Boolean>
+
+    /**
      * GitHub repository URL for source linking in DevTools.
      * Auto-detected from git remote if not set.
      * Example: "https://github.com/owner/repo"

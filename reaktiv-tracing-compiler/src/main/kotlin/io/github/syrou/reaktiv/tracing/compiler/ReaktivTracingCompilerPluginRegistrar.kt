@@ -1,6 +1,7 @@
 package io.github.syrou.reaktiv.tracing.compiler
 
 import io.github.syrou.reaktiv.tracing.compiler.ir.ReaktivTracingIrGenerationExtension
+import io.github.syrou.reaktiv.tracing.compiler.ir.WithoutInfo
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
@@ -22,7 +23,9 @@ class ReaktivTracingCompilerPluginRegistrar : CompilerPluginRegistrar() {
     override val pluginId: String = ReaktivTracingCommandLineProcessor.PLUGIN_ID
 
     override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
-        val messageCollector = configuration.get(CommonConfigurationKeys.MESSAGE_COLLECTOR_KEY, MessageCollector.NONE)
+        val reported = configuration.get(CommonConfigurationKeys.MESSAGE_COLLECTOR_KEY, MessageCollector.NONE)
+        val logTransformations = configuration.get(ReaktivTracingConfigurationKeys.LOG_TRANSFORMATIONS, false)
+        val messageCollector = if (logTransformations) reported else WithoutInfo(reported)
 
         val tracePrivateMethods = configuration.get(
             ReaktivTracingConfigurationKeys.TRACE_PRIVATE_METHODS,

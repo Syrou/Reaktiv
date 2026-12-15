@@ -6,6 +6,7 @@ import org.gradle.api.provider.Provider
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerPluginSupportPlugin
 import org.jetbrains.kotlin.gradle.plugin.SubpluginArtifact
+import org.jetbrains.kotlin.gradle.plugin.InternalSubpluginOption
 import org.jetbrains.kotlin.gradle.plugin.SubpluginOption
 
 /**
@@ -85,6 +86,7 @@ class ReaktivTracingGradlePlugin : KotlinCompilerPluginSupportPlugin {
         )
 
         extension.tracePrivateMethods.convention(false)
+        extension.logTransformations.convention(false)
         extension.buildTypes.convention(emptySet())
         extension.activatingTaskPatterns.convention(emptySet())
         extension.conflictingTaskPatterns.convention(emptySet())
@@ -235,6 +237,10 @@ class ReaktivTracingGradlePlugin : KotlinCompilerPluginSupportPlugin {
                 SubpluginOption(
                     key = "tracePrivateMethods",
                     value = extension.tracePrivateMethods.get().toString()
+                ),
+                SubpluginOption(
+                    key = "logTransformations",
+                    value = extension.logTransformations.get().toString()
                 )
             )
 
@@ -242,7 +248,7 @@ class ReaktivTracingGradlePlugin : KotlinCompilerPluginSupportPlugin {
             if (githubUrl.isNotEmpty()) {
                 options.add(SubpluginOption(key = "githubRepoUrl", value = githubUrl))
                 options.add(SubpluginOption(key = "githubBranch", value = extension.githubBranch.get()))
-                options.add(SubpluginOption(key = "projectDir", value = project.rootProject.projectDir.absolutePath))
+                options.add(InternalSubpluginOption(key = "projectDir", value = project.rootProject.projectDir.absolutePath))
             }
 
             options
