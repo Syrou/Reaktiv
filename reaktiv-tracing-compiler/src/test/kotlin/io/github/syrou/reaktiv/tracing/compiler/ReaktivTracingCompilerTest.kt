@@ -25,7 +25,12 @@ class ReaktivTracingCompilerTest {
 
     private val stdlib: String = File(KotlinVersion::class.java.protectionDomain.codeSource.location.toURI()).absolutePath
 
-    private fun compile(sources: Map<String, String>, classpath: List<File> = emptyList(), withPlugin: Boolean = true): Compilation {
+    private fun compile(
+        sources: Map<String, String>,
+        classpath: List<File> = emptyList(),
+        withPlugin: Boolean = true,
+        pluginOptions: List<String> = emptyList(),
+    ): Compilation {
         val root = Files.createTempDirectory("reaktiv-tracing").toFile()
         val sourceDir = File(root, "src").apply { mkdirs() }
         val files = sources.map { (name, text) -> File(sourceDir, name).apply { writeText(text) } }
@@ -39,6 +44,7 @@ class ReaktivTracingCompilerTest {
             add("-d")
             add(classes.absolutePath)
             if (withPlugin) add("-Xplugin=$pluginJar")
+            pluginOptions.forEach { add("-P"); add("plugin:${ReaktivTracingCommandLineProcessor.PLUGIN_ID}:$it") }
             addAll(files.map { it.absolutePath })
         }
         val exitCode = K2JVMCompiler().exec(PrintStream(output), *arguments.toTypedArray())
@@ -57,6 +63,17 @@ class ReaktivTracingCompilerTest {
 
         assertEquals(ExitCode.OK, compilation.exitCode, compilation.output)
         assertTrue("notifyMethodStart" in compilation.classText("sample.SampleLogic"))
+    }
+
+    @Test
+    fun `instrumenting reports nothing unless logTransformations is on`() {
+        val runtime = runtime(TRACER_STUB, ORIGIN_STUB)
+        val quiet = compile(mapOf(SAMPLE_LOGIC), classpath = listOf(runtime))
+        val logged = compile(mapOf(SAMPLE_LOGIC), classpath = listOf(runtime), pluginOptions = listOf("logTransformations=true"))
+
+        assertEquals(ExitCode.OK, quiet.exitCode, quiet.output)
+        assertFalse("Transforming method" in quiet.output, quiet.output)
+        assertTrue("Transforming method" in logged.output, logged.output)
     }
 
     @Test
